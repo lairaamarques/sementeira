@@ -14,17 +14,19 @@ import java.util.List;
 public class EspecieService {
 
     private final EspecieRepository repository;
+    private final UsuarioAtual usuarioAtual;
 
-    public EspecieService(EspecieRepository repository) {
+    public EspecieService(EspecieRepository repository, UsuarioAtual usuarioAtual) {
         this.repository = repository;
+        this.usuarioAtual = usuarioAtual;
     }
 
     public List<Especie> listarAtivas() {
-        return repository.findByAtivoTrueOrderByNomePopularAsc();
+        return repository.findByDonoIdAndAtivoTrueOrderByNomePopularAsc(usuarioAtual.id());
     }
 
     public Especie buscar(Long id) {
-        return repository.findById(id).orElseThrow(() -> RegraNegocioException.naoEncontrado("Espécie"));
+        return repository.findByIdAndDonoId(id, usuarioAtual.id()).orElseThrow(() -> RegraNegocioException.naoEncontrado("Espécie"));
     }
 
     @Transactional
@@ -32,6 +34,7 @@ public class EspecieService {
         validar(null, dados);
         Especie nova = new Especie();
         copiar(dados, nova);
+        nova.setDono(usuarioAtual.obter());
         return repository.save(nova);
     }
 
@@ -59,7 +62,7 @@ public class EspecieService {
         if (dados.getValorMercado() != null && dados.getValorMercado().compareTo(BigDecimal.ZERO) < 0) {
             throw new RegraNegocioException("O valor de mercado não pode ser negativo");
         }
-        if (repository.existeDuplicadaAtiva(id, dados.getNomePopular().trim(), dados.getNomeCientifico().trim())) {
+        if (repository.existeDuplicadaAtiva(usuarioAtual.id(), id, dados.getNomePopular().trim(), dados.getNomeCientifico().trim())) {
             throw new RegraNegocioException(HttpStatus.CONFLICT, "Espécie já catalogada no diretório");
         }
     }

@@ -6,19 +6,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface EspecieRepository extends JpaRepository<Especie, Long> {
 
-    List<Especie> findByAtivoTrueOrderByNomePopularAsc();
+    List<Especie> findByDonoIdAndAtivoTrueOrderByNomePopularAsc(Long donoId);
+
+    Optional<Especie> findByIdAndDonoId(Long id, Long donoId);
 
     @Query("""
             select count(e) > 0 from Especie e
-            where e.ativo = true
+            where e.dono.id = :donoId
+              and e.ativo = true
               and (:id is null or e.id <> :id)
               and (lower(e.nomePopular) = lower(:nomePopular)
                    or lower(e.nomeCientifico) = lower(:nomeCientifico))
             """)
-    boolean existeDuplicadaAtiva(@Param("id") Long id,
+    boolean existeDuplicadaAtiva(@Param("donoId") Long donoId,
+                                 @Param("id") Long id,
                                  @Param("nomePopular") String nomePopular,
                                  @Param("nomeCientifico") String nomeCientifico);
 }

@@ -1,5 +1,6 @@
 package br.edu.ifam.sementeira.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -11,6 +12,11 @@ public class Sincronizacao {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id")
+    @JsonIgnore
+    private Usuario dono;
 
     private String dispositivo;
 
@@ -46,4 +52,7 @@ public class Sincronizacao {
 
     public int getErros() { return erros; }
     public void setErros(int erros) { this.erros = erros; }
+
+    public Usuario getDono() { return dono; }
+    public void setDono(Usuario dono) { this.dono = dono; }
 }

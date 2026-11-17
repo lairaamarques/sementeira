@@ -18,17 +18,20 @@ public class VendaService {
     private final VendaRepository vendaRepository;
     private final EstoqueRepository estoqueRepository;
     private final EstoqueService estoqueService;
+    private final UsuarioAtual usuarioAtual;
 
     public VendaService(VendaRepository vendaRepository,
                         EstoqueRepository estoqueRepository,
-                        EstoqueService estoqueService) {
+                        EstoqueService estoqueService,
+                        UsuarioAtual usuarioAtual) {
         this.vendaRepository = vendaRepository;
         this.estoqueRepository = estoqueRepository;
         this.estoqueService = estoqueService;
+        this.usuarioAtual = usuarioAtual;
     }
 
     public List<Venda> listar() {
-        return vendaRepository.findAllByOrderByDataVendaDesc();
+        return vendaRepository.findByEstoqueDonoIdOrderByDataVendaDesc(usuarioAtual.id());
     }
 
     @Transactional
@@ -60,7 +63,7 @@ public class VendaService {
 
     @Transactional
     public Venda cancelar(Long id) {
-        Venda venda = vendaRepository.findById(id)
+        Venda venda = vendaRepository.findByIdAndEstoqueDonoId(id, usuarioAtual.id())
                 .orElseThrow(() -> RegraNegocioException.naoEncontrado("Venda"));
         if ("Cancelado".equals(venda.getStatus())) {
             throw new RegraNegocioException("Esta venda já foi cancelada");

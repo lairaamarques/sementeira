@@ -1,8 +1,33 @@
 import axios from 'axios'
+import { token, encerrarSessao } from './sessao'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8081/api',
 })
+
+api.interceptors.request.use((config) => {
+  const t = token()
+  if (t) config.headers.Authorization = `Bearer ${t}`
+  return config
+})
+
+api.interceptors.response.use(
+  (resposta) => resposta,
+  (error) => {
+    const ehLogin = error.config?.url === '/auth/login'
+    if (error.response?.status === 401 && !ehLogin && token()) {
+      encerrarSessao('Sua sessão expirou. Entre novamente.')
+    }
+    return Promise.reject(error)
+  },
+)
+
+export const authApi = {
+  entrar: (email, senha) => api.post('/auth/login', { email, senha }).then(r => r.data),
+  cadastrar: (nome, email, senha) => api.post('/auth/cadastro', { nome, email, senha }).then(r => r.data),
+  eu: () => api.get('/auth/me').then(r => r.data),
+  trocarSenha: (senhaAtual, novaSenha) => api.put('/auth/senha', { senhaAtual, novaSenha }),
+}
 
 export function mensagemDeErro(error) {
   if (error.response?.data?.mensagem) return error.response.data.mensagem

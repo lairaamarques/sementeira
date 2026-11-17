@@ -14,7 +14,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/estoque")
-@CrossOrigin(origins = "*")
 public class EstoqueController {
 
     private final EstoqueService service;

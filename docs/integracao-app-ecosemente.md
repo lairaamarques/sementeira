@@ -40,6 +40,34 @@ dados de campo** do TCC.
 
 ## 2. Contrato da API
 
+### Contas e autenticação
+
+O EcoSemente e o Sementeira usam **a mesma conta**, guardada no backend do Sementeira.
+O app já tem as telas de **login** (`LoginActivity`) e **cadastro** (`CadastroActivity`).
+
+| Rota | Quem chama | O que faz |
+|---|---|---|
+| `POST /api/auth/cadastro` | app e web | `{nome, email, senha, origem?}` → cria a conta e já devolve a sessão (`201`) |
+| `POST /api/auth/login` | app e web | `{email, senha, origem?}` → devolve `{token, expiraEm, usuario}` |
+| `GET /api/auth/me` | app e web | dados da conta logada |
+
+- O app manda `"origem": "ECOSEMENTE"`. Assim a conta fica **vinculada ao EcoSemente**
+  (`usuario.contaEcoSemente = true`), e o token do app vale **30 dias**
+  (`sementeira.jwt.validade-horas-app`). O token do web vale 8 horas.
+- Uma conta criada no **web** nasce **sem vínculo** e não vê matrizes. Para vincular, basta
+  **entrar uma vez pelo app** com o mesmo e-mail e a mesma senha.
+- O app guarda a sessão no `SharedPreferences` (`SessaoApp`). O cliente
+  `SementeiraService` coloca `Authorization: Bearer <token>` em toda chamada. O login só
+  precisa de internet na primeira vez: depois o app abre direto, mesmo offline.
+- **Cada conta vê só os próprios dados** (espécies, estoque, famílias, vendas e matrizes).
+  Os nomes científicos são um catálogo compartilhado.
+- `POST /api/sync/matrizes` exige o token de uma conta **vinculada**:
+  - sem token → `401`;
+  - conta sem vínculo → `403 {"mensagem":"Matrizes estão disponíveis apenas para contas vinculadas ao EcoSemente"}`;
+  - uma matriz cujo `uuid` já pertence a outra conta volta como `ERRO` ("Esta matriz pertence a outra conta").
+
+A antiga chave única do aplicativo (`X-Chave-App` / `sementeira.sync.chave`) **não existe mais**.
+
 ### `POST /api/sync/matrizes`
 
 Requisição (no máximo **500** matrizes por envio):
@@ -265,12 +293,23 @@ public interface SyncAPI {
 }
 ```
 
-No `RetrofitService`, a `baseUrl` hoje aponta para `http://10.100.81.89:8080/api/`. O
-sementeira roda na porta **8081**:
+Use o cliente que já existe no app, `SementeiraService`. Ele aponta para o Sementeira e
+envia o token da conta logada sozinho:
 
-- **emulador do Android Studio:** `http://10.0.2.2:8081/api/` (o `10.0.2.2` é o próprio PC);
-- **celular de verdade:** `http://<IP do PC na rede Wi-Fi>:8081/api/`. O celular e o PC
-  precisam estar na mesma rede, e o firewall do Windows tem que liberar a porta 8081.
+```java
+SyncAPI api = SementeiraService.createService(ctx, SyncAPI.class);
+```
+
+O endereço do servidor vem do `local.properties` do projeto Android (já ignorado pelo git),
+na linha `sementeira.url`. O `app/build.gradle.kts` transforma isso em
+`BuildConfig.SEMENTEIRA_URL`. Sem essa linha, o padrão é o do emulador:
+
+- **emulador do Android Studio:** `sementeira.url=http://10.0.2.2:8081/api/` (o `10.0.2.2` é o próprio PC);
+- **celular de verdade:** `sementeira.url=http://<IP do PC na rede Wi-Fi>:8081/api/`. O celular
+  e o PC precisam estar na mesma rede, e o firewall do Windows tem que liberar a porta 8081.
+
+O `RetrofitService` antigo (`http://10.100.81.89:8080/api/`, usado por Comprador e Venda)
+continua como estava.
 
 O manifest já tem `INTERNET` e `usesCleartextTraffic="true"`, então o HTTP sem TLS funciona.
 
@@ -288,10 +327,16 @@ public class SincronizadorMatrizes {
         dao.close();
         if (pendentes.isEmpty()) { cb.concluido("Nada para sincronizar."); return; }
 
-        SyncAPI api = RetrofitService.createService(SyncAPI.class);
+        SyncAPI api = SementeiraService.createService(ctx, SyncAPI.class);
         api.enviarMatrizes(new SyncRequisicaoDTO(android.os.Build.MODEL, pendentes))
            .enqueue(new retrofit2.Callback<SyncRespostaDTO>() {
                @Override public void onResponse(Call<SyncRespostaDTO> call, Response<SyncRespostaDTO> resp) {
+                   if (resp.code() == 401) {
+                       cb.concluido("Sua sessão expirou. Entre novamente para sincronizar."); return;
+                   }
+                   if (resp.code() == 403) {
+                       cb.concluido(SementeiraService.mensagemDeErro(resp, "Conta sem vínculo com o EcoSemente.")); return;
+                   }
                    if (!resp.isSuccessful() || resp.body() == null) {
                        cb.concluido("Servidor recusou o envio (HTTP " + resp.code() + ")."); return;
                    }
@@ -329,14 +374,17 @@ SincronizadorMatrizes.sincronizar(requireContext(),
 
 ## 4. Testar sem o app
 
-Com o backend rodando, no PowerShell:
+Com o backend rodando, no PowerShell (troque e-mail e senha pelos de uma conta sua):
 
 ```powershell
+$login = @{ email = 'seu@email.com'; senha = 'sua-senha'; origem = 'ECOSEMENTE' } | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/auth/login -ContentType 'application/json' -Body $login).token
 $corpo = '{"dispositivo":"Teste","matrizes":[{"uuid":"teste-0001","nome":"Andiroba","nomeCientifico":"Carapa guianensis","latitude":-3.1,"longitude":-60.0,"atualizadoEm":"2026-11-12T10:00:00"}]}'
-Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/sync/matrizes -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($corpo))
+Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/sync/matrizes -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($corpo))
 ```
 
-Depois disso, o selo do cabeçalho do web mostra "App Android sincronizado agora mesmo" e
+Entrar com `origem = ECOSEMENTE` também vincula a conta, como o app faz. Depois disso,
+ao entrar no web com essa conta, o selo do cabeçalho mostra "App Android sincronizado agora mesmo" e
 o card **Matrizes Mapeadas** do Painel passa a contar a matriz. Com o filtro por espécie,
 o card conta só as matrizes cujo nome científico é igual ao da espécie no Catálogo.
 

@@ -34,3 +34,6 @@ build/
 
 ### Configuração local (senhas) ###
 application-local.properties
+
+### App EcoSemente (repositório próprio) ###
+AppEcosementes/

@@ -35,5 +35,5 @@ public final class SyncDTO {
 
     public record Resultado(String uuid, Long id, String situacao, String mensagem) {}
 
-    public record Status(LocalDateTime ultimaSincronizacao, String dispositivo, long totalMatrizes) {}
+    public record Status(LocalDateTime ultimaSincronizacao, String dispositivo, long totalMatrizes, boolean contaEcoSemente) {}
 }

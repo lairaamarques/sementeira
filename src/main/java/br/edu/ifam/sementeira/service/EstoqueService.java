@@ -9,6 +9,7 @@ import br.edu.ifam.sementeira.model.FamiliaProdutora;
 import br.edu.ifam.sementeira.model.MovimentacaoEstoque;
 import br.edu.ifam.sementeira.model.NomeCientifico;
 import br.edu.ifam.sementeira.model.Semente;
+import br.edu.ifam.sementeira.model.Usuario;
 import br.edu.ifam.sementeira.repository.EstoqueRepository;
 import br.edu.ifam.sementeira.repository.FamiliaProdutoraRepository;
 import br.edu.ifam.sementeira.repository.MovimentacaoEstoqueRepository;
@@ -33,35 +34,38 @@ public class EstoqueService {
     private final VendaRepository vendaRepository;
     private final EspecieService especieService;
     private final SementeRepository sementeRepository;
+    private final UsuarioAtual usuarioAtual;
 
     public EstoqueService(EstoqueRepository estoqueRepository,
                           FamiliaProdutoraRepository familiaRepository,
                           MovimentacaoEstoqueRepository movimentacaoRepository,
                           VendaRepository vendaRepository,
                           EspecieService especieService,
-                          SementeRepository sementeRepository) {
+                          SementeRepository sementeRepository,
+                          UsuarioAtual usuarioAtual) {
         this.estoqueRepository = estoqueRepository;
         this.familiaRepository = familiaRepository;
         this.movimentacaoRepository = movimentacaoRepository;
         this.vendaRepository = vendaRepository;
         this.especieService = especieService;
         this.sementeRepository = sementeRepository;
+        this.usuarioAtual = usuarioAtual;
     }
 
     public List<Estoque> listar() {
-        return estoqueRepository.findAllByOrderByDataEntradaDesc();
+        return estoqueRepository.findByDonoIdOrderByDataEntradaDesc(usuarioAtual.id());
     }
 
     public List<MovimentacaoEstoque> listarMovimentacoes() {
-        return movimentacaoRepository.findAllByOrderByDataDesc();
+        return movimentacaoRepository.findByEstoqueDonoIdOrderByDataDesc(usuarioAtual.id());
     }
 
     public List<FamiliaProdutora> listarFamilias() {
-        return familiaRepository.findAllByOrderByNomeAsc();
+        return familiaRepository.findByDonoIdOrderByNomeAsc(usuarioAtual.id());
     }
 
     public Estoque buscar(Long id) {
-        return estoqueRepository.findById(id).orElseThrow(() -> RegraNegocioException.naoEncontrado("Lote de estoque"));
+        return estoqueRepository.findByIdAndDonoId(id, usuarioAtual.id()).orElseThrow(() -> RegraNegocioException.naoEncontrado("Lote de estoque"));
     }
 
     @Transactional
@@ -78,6 +82,7 @@ public class EstoqueService {
         if (dto.familiaProdutora() == null || dto.familiaProdutora().isBlank()) {
             throw new RegraNegocioException("Informe a família produtora");
         }
+        Usuario dono = usuarioAtual.obter();
         Especie especie = especieService.buscar(dto.especieId());
         if (!especie.isAtivo()) {
             throw new RegraNegocioException("Esta espécie está inativa e não aceita novos estoques");
@@ -85,10 +90,11 @@ public class EstoqueService {
         Semente matriz = buscarMatrizDeOrigem(dto.sementeId(), especie);
 
         String nomeFamilia = dto.familiaProdutora().trim();
-        FamiliaProdutora familia = familiaRepository.findByNomeIgnoreCase(nomeFamilia)
-                .orElseGet(() -> familiaRepository.save(new FamiliaProdutora(nomeFamilia)));
+        FamiliaProdutora familia = familiaRepository.findByDonoIdAndNomeIgnoreCase(dono.getId(), nomeFamilia)
+                .orElseGet(() -> familiaRepository.save(new FamiliaProdutora(nomeFamilia, dono)));
 
         Estoque lote = new Estoque();
+        lote.setDono(dono);
         lote.setEspecie(especie);
         lote.setSemente(matriz);
         lote.setFamiliaProdutora(familia);
@@ -102,7 +108,7 @@ public class EstoqueService {
         if (sementeId == null) {
             return null;
         }
-        Semente matriz = sementeRepository.findById(sementeId)
+        Semente matriz = sementeRepository.findByIdAndDonoId(sementeId, usuarioAtual.id())
                 .orElseThrow(() -> RegraNegocioException.naoEncontrado("Matriz de origem"));
         NomeCientifico nc = matriz.getNomeCientifico();
         if (nc != null && nc.getNome() != null && !nc.getNome().equalsIgnoreCase(especie.getNomeCientifico())) {
@@ -144,7 +150,7 @@ public class EstoqueService {
 
     @Transactional
     public void desfazerSaida(Long movimentacaoId) {
-        MovimentacaoEstoque mov = movimentacaoRepository.findById(movimentacaoId)
+        MovimentacaoEstoque mov = movimentacaoRepository.findByIdAndEstoqueDonoId(movimentacaoId, usuarioAtual.id())
                 .orElseThrow(() -> RegraNegocioException.naoEncontrado("Movimentação"));
         Estoque lote = mov.getEstoque();
         lote.incrementarSaldo(mov.getQuantidade());

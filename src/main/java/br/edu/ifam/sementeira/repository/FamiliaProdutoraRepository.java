@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public interface FamiliaProdutoraRepository extends JpaRepository<FamiliaProdutora, Long> {
 
-    Optional<FamiliaProdutora> findByNomeIgnoreCase(String nome);
+    Optional<FamiliaProdutora> findByDonoIdAndNomeIgnoreCase(Long donoId, String nome);
 
-    List<FamiliaProdutora> findAllByOrderByNomeAsc();
+    List<FamiliaProdutora> findByDonoIdOrderByNomeAsc(Long donoId);
 }

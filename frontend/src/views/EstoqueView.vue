@@ -77,7 +77,7 @@ async function lancarEntrada() {
   try {
     await estoqueApi.lancarEntrada(entrada)
     Object.assign(entrada, entradaVazia())
-    mostrarToast('📦 Inventário atualizado com sucesso!')
+    mostrarToast('Inventário atualizado com sucesso!')
     await carregar()
   } catch (e) {
     mostrarToast(mensagemDeErro(e), 'erro')
@@ -141,7 +141,6 @@ async function executarConfirmacao() {
     <div class="card full-col">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">📥</div>
           Entrada de Insumos — Agricultura Familiar
         </div>
       </div>
@@ -195,7 +194,7 @@ async function executarConfirmacao() {
             </div>
           </div>
           <div class="form-footer">
-            <button type="submit" class="btn btn-accent" :disabled="salvandoEntrada">➕ Lançar em Inventário</button>
+            <button type="submit" class="btn btn-accent" :disabled="salvandoEntrada">Lançar em Inventário</button>
           </div>
         </form>
       </div>
@@ -204,7 +203,6 @@ async function executarConfirmacao() {
     <div class="card full-col">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">📦</div>
           Inventário Comercial Atualizado
         </div>
       </div>
@@ -226,7 +224,7 @@ async function executarConfirmacao() {
             <tr v-for="l in lotes" :key="l.id">
               <td>
                 <strong>{{ nomeProduto(l.especie) }}</strong>
-                <div v-if="l.semente" class="sub">🌳 Matriz #{{ l.semente.id }} — {{ l.semente.nome }}</div>
+                <div v-if="l.semente" class="sub">Matriz #{{ l.semente.id }} — {{ l.semente.nome }}</div>
                 <div v-if="!l.especie.ativo" class="sub">espécie inativa</div>
               </td>
               <td class="mono">
@@ -255,7 +253,6 @@ async function executarConfirmacao() {
       <div class="card">
         <div class="card-header">
           <div class="card-title">
-            <div class="card-title-icon">📤</div>
             Dar Baixa / Registrar Perda
           </div>
         </div>
@@ -288,7 +285,7 @@ async function executarConfirmacao() {
                 <input id="sai-obs" v-model="saida.observacao" type="text" class="ui-input" placeholder="Ex: sementes mofadas">
               </div>
             </div>
-            <div v-if="saidaExcedeSaldo" class="aviso-inline">⚠️ Saldo indisponível para esta operação</div>
+            <div v-if="saidaExcedeSaldo" class="aviso-inline">Saldo indisponível para esta operação</div>
             <div class="form-footer">
               <button type="submit" class="btn btn-accent btn-full" :disabled="salvandoSaida || saidaExcedeSaldo">Registrar Saída</button>
             </div>
@@ -299,7 +296,6 @@ async function executarConfirmacao() {
       <div class="card">
         <div class="card-header">
           <div class="card-title">
-            <div class="card-title-icon">🧾</div>
             Histórico de Saídas
           </div>
         </div>

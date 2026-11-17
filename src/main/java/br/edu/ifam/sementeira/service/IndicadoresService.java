@@ -29,34 +29,38 @@ public class IndicadoresService {
     private final SementeRepository sementeRepository;
     private final EspecieRepository especieRepository;
     private final NomeCientificoRepository nomeCientificoRepository;
+    private final UsuarioAtual usuarioAtual;
 
     public IndicadoresService(EstoqueRepository estoqueRepository,
                               VendaRepository vendaRepository,
                               SementeRepository sementeRepository,
                               EspecieRepository especieRepository,
-                              NomeCientificoRepository nomeCientificoRepository) {
+                              NomeCientificoRepository nomeCientificoRepository,
+                              UsuarioAtual usuarioAtual) {
         this.estoqueRepository = estoqueRepository;
         this.vendaRepository = vendaRepository;
         this.sementeRepository = sementeRepository;
         this.especieRepository = especieRepository;
         this.nomeCientificoRepository = nomeCientificoRepository;
+        this.usuarioAtual = usuarioAtual;
     }
 
-    private long contarMatrizes(Long especieId) {
+    private long contarMatrizes(Long donoId, Long especieId) {
         if (especieId == null) {
-            return sementeRepository.count();
+            return sementeRepository.countByDonoId(donoId);
         }
-        return especieRepository.findById(especieId)
+        return especieRepository.findByIdAndDonoId(especieId, donoId)
                 .flatMap(e -> nomeCientificoRepository.findFirstByNomeIgnoreCase(e.getNomeCientifico()))
-                .map(nc -> sementeRepository.countByNomeCientificoId(nc.getId()))
+                .map(nc -> sementeRepository.countByDonoIdAndNomeCientificoId(donoId, nc.getId()))
                 .orElse(0L);
     }
 
     public IndicadoresDTO calcular(Long especieId) {
-        List<Estoque> lotes = estoqueRepository.findAll().stream()
+        Long donoId = usuarioAtual.id();
+        List<Estoque> lotes = estoqueRepository.findByDonoIdOrderByDataEntradaDesc(donoId).stream()
                 .filter(l -> especieId == null || l.getEspecie().getId().equals(especieId))
                 .toList();
-        List<Venda> vendas = vendaRepository.findAll().stream()
+        List<Venda> vendas = vendaRepository.findByEstoqueDonoIdOrderByDataVendaDesc(donoId).stream()
                 .filter(v -> "Concluído".equals(v.getStatus()))
                 .filter(v -> especieId == null || v.getEstoque().getEspecie().getId().equals(especieId))
                 .toList();
@@ -82,7 +86,7 @@ public class IndicadoresService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new IndicadoresDTO(
-                contarMatrizes(especieId),
+                contarMatrizes(donoId, especieId),
                 sacas,
                 mudas,
                 faturamentoEstimado,

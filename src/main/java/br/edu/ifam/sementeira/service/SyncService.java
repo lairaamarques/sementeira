@@ -7,6 +7,7 @@ import br.edu.ifam.sementeira.exception.RegraNegocioException;
 import br.edu.ifam.sementeira.model.NomeCientifico;
 import br.edu.ifam.sementeira.model.Semente;
 import br.edu.ifam.sementeira.model.Sincronizacao;
+import br.edu.ifam.sementeira.model.Usuario;
 import br.edu.ifam.sementeira.repository.NomeCientificoRepository;
 import br.edu.ifam.sementeira.repository.SementeRepository;
 import br.edu.ifam.sementeira.repository.SincronizacaoRepository;
@@ -25,17 +26,21 @@ public class SyncService {
     private final SementeRepository sementeRepository;
     private final NomeCientificoRepository nomeCientificoRepository;
     private final SincronizacaoRepository sincronizacaoRepository;
+    private final UsuarioAtual usuarioAtual;
 
     public SyncService(SementeRepository sementeRepository,
                        NomeCientificoRepository nomeCientificoRepository,
-                       SincronizacaoRepository sincronizacaoRepository) {
+                       SincronizacaoRepository sincronizacaoRepository,
+                       UsuarioAtual usuarioAtual) {
         this.sementeRepository = sementeRepository;
         this.nomeCientificoRepository = nomeCientificoRepository;
         this.sincronizacaoRepository = sincronizacaoRepository;
+        this.usuarioAtual = usuarioAtual;
     }
 
     @Transactional
     public SyncDTO.Resposta receberMatrizes(SyncDTO.Requisicao req) {
+        Usuario dono = usuarioAtual.exigirContaEcoSemente();
         List<Matriz> matrizes = req == null || req.matrizes() == null ? List.of() : req.matrizes();
         if (matrizes.size() > MAX_POR_ENVIO) {
             throw new RegraNegocioException("Envie no máximo " + MAX_POR_ENVIO + " matrizes por vez");
@@ -54,6 +59,11 @@ public class SyncService {
             }
 
             Semente existente = sementeRepository.findByUuid(m.uuid().trim()).orElse(null);
+            if (existente != null && (existente.getDono() == null || !existente.getDono().getId().equals(dono.getId()))) {
+                resultados.add(new Resultado(m.uuid(), null, "ERRO", "Esta matriz pertence a outra conta"));
+                erros++;
+                continue;
+            }
             if (existente != null && versaoNaoEMaisNova(m, existente)) {
                 resultados.add(new Resultado(m.uuid(), existente.getId(), "IGNORADA",
                         "O servidor já tem esta versão ou uma mais nova"));
@@ -63,6 +73,7 @@ public class SyncService {
 
             Semente s = existente != null ? existente : new Semente();
             copiar(m, s);
+            s.setDono(dono);
             s.setSincronizadoEm(agora);
             s = sementeRepository.save(s);
 
@@ -76,6 +87,7 @@ public class SyncService {
         }
 
         Sincronizacao log = new Sincronizacao();
+        log.setDono(dono);
         log.setDispositivo(req == null ? null : req.dispositivo());
         log.setDataHora(agora);
         log.setRecebidas(matrizes.size());
@@ -89,11 +101,13 @@ public class SyncService {
     }
 
     public SyncDTO.Status status() {
-        var ultima = sincronizacaoRepository.findFirstByOrderByDataHoraDesc();
+        Usuario usuario = usuarioAtual.obter();
+        var ultima = sincronizacaoRepository.findFirstByDonoIdOrderByDataHoraDesc(usuario.getId());
         return new SyncDTO.Status(
                 ultima.map(Sincronizacao::getDataHora).orElse(null),
                 ultima.map(Sincronizacao::getDispositivo).orElse(null),
-                sementeRepository.count());
+                sementeRepository.countByDonoId(usuario.getId()),
+                usuario.isContaEcoSemente());
     }
 
     private static String validar(Matriz m) {

@@ -4,6 +4,7 @@ import { Bar } from 'vue-chartjs'
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js'
 import { indicadoresApi, especiesApi, mensagemDeErro } from '@/services/api'
 import { numero, moeda, moedaCompacta } from '@/utils/formato'
+import { sessao } from '@/services/sessao'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip)
 
@@ -33,6 +34,8 @@ onMounted(async () => {
   await carregar()
 })
 watch(especieFiltro, carregar)
+
+const contaEcoSemente = computed(() => !!sessao.dados?.usuario?.contaEcoSemente)
 
 const semDados = computed(() => indicadores.value && indicadores.value.estoquePorEspecie.length === 0)
 
@@ -73,31 +76,27 @@ const opcoesGrafico = {
       </select>
     </div>
 
-    <div v-if="erro" class="aviso-inline">⚠️ {{ erro }}</div>
+    <div v-if="erro" class="aviso-inline">{{ erro }}</div>
     <div v-else-if="carregando && !indicadores" class="carregando">Carregando indicadores…</div>
 
     <template v-else-if="indicadores">
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-icon green">🌲</div></div>
-          <div class="kpi-value mono">{{ numero(indicadores.matrizesMapeadas) }}</div>
+          <div class="kpi-value mono">{{ contaEcoSemente ? numero(indicadores.matrizesMapeadas) : '—' }}</div>
           <div class="kpi-label">Matrizes Mapeadas</div>
-          <div class="kpi-desc">Árvores sementeiras sincronizadas do app</div>
+          <div class="kpi-desc">{{ contaEcoSemente ? 'Árvores sementeiras sincronizadas do app' : 'Disponível para contas do app EcoSemente' }}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-icon green">🌾</div></div>
           <div class="kpi-value mono">{{ numero(indicadores.sacasEmEstoque) }}</div>
           <div class="kpi-label">Estoque de Sementes</div>
           <div class="kpi-desc">Sacas prontas para escoamento</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-icon green">🪴</div></div>
           <div class="kpi-value mono">{{ numero(indicadores.mudasNoViveiro) }}</div>
           <div class="kpi-label">Mudas no Viveiro</div>
           <div class="kpi-desc">Unidades disponíveis em estoque</div>
         </div>
         <div class="kpi-card accent-card">
-          <div class="kpi-top"><div class="kpi-icon orange">💵</div></div>
           <div class="kpi-value mono" style="color:var(--earth-mid)">{{ moedaCompacta(indicadores.faturamentoEstimado) }}</div>
           <div class="kpi-label">Faturamento Estimado</div>
           <div class="kpi-desc">
@@ -110,7 +109,6 @@ const opcoesGrafico = {
         <div class="card">
           <div class="card-header">
             <div class="card-title">
-              <div class="card-title-icon">📊</div>
               Estoque por Espécie
             </div>
             <span style="font-size:11px;color:var(--text-3);">Saldo atual</span>
@@ -129,7 +127,6 @@ const opcoesGrafico = {
         <div class="card">
           <div class="card-header">
             <div class="card-title">
-              <div class="card-title-icon">🔔</div>
               Indicadores de Mercado
             </div>
           </div>
@@ -137,7 +134,6 @@ const opcoesGrafico = {
             <div v-if="indicadores.alertas.length === 0" class="vazio">Sem indicadores no momento.</div>
             <div v-else class="alert-list">
               <div v-for="(a, i) in indicadores.alertas" :key="i" class="alert-item" :class="a.tipo">
-                <div class="alert-item-icon">{{ a.tipo === 'warn' ? '⚡' : '✅' }}</div>
                 <div class="alert-item-text">
                   <h4>{{ a.titulo }}</h4>
                   <p>{{ a.mensagem }}</p>

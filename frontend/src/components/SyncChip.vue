@@ -37,12 +37,14 @@ function tempoDesde(iso) {
 const estado = computed(() => {
   if (offline.value) return { classe: 'erro', texto: 'Servidor indisponível' }
   if (!status.value) return { classe: 'pendente', texto: 'Verificando sincronização…' }
+  if (!status.value.contaEcoSemente) return { classe: 'neutro', texto: 'Conta sem vínculo com o EcoSemente' }
   if (!status.value.ultimaSincronizacao) return { classe: 'pendente', texto: 'Aguardando 1ª sincronização do app' }
   return { classe: '', texto: `App Android sincronizado ${tempoDesde(status.value.ultimaSincronizacao)}` }
 })
 
 const detalhe = computed(() => {
   const s = status.value
+  if (s && !s.contaEcoSemente) return 'Entre uma vez no app EcoSemente com este e-mail para ver e sincronizar suas matrizes.'
   if (!s?.ultimaSincronizacao) return 'O app EcoSemente ainda não enviou matrizes para o servidor.'
   const quando = new Date(s.ultimaSincronizacao).toLocaleString('pt-BR')
   return `Último envio: ${quando}${s.dispositivo ? ` (${s.dispositivo})` : ''} · ${numero(s.totalMatrizes)} matrizes no servidor`
@@ -59,6 +61,8 @@ const detalhe = computed(() => {
 <style scoped>
 .sync-chip.pendente { background: #fef9c3; border-color: #fde68a; color: #a16207; }
 .sync-chip.pendente .sync-dot { background: #eab308; }
+.sync-chip.neutro { background: #f1f5f3; border-color: #dbe5df; color: #5b7a6a; }
+.sync-chip.neutro .sync-dot { background: #9ab8a8; animation: none; }
 .sync-chip.erro { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
 .sync-chip.erro .sync-dot { background: #e11d48; animation: none; }
 </style>

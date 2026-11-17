@@ -7,5 +7,5 @@ import java.util.Optional;
 
 public interface SincronizacaoRepository extends JpaRepository<Sincronizacao, Long> {
 
-    Optional<Sincronizacao> findFirstByOrderByDataHoraDesc();
+    Optional<Sincronizacao> findFirstByDonoIdOrderByDataHoraDesc(Long donoId);
 }

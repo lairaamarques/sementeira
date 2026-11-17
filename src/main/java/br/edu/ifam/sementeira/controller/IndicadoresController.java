@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/indicadores")
-@CrossOrigin(origins = "*")
 public class IndicadoresController {
 
     private final IndicadoresService service;

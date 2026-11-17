@@ -1,6 +1,7 @@
 package br.edu.ifam.sementeira.model;
 
 import br.edu.ifam.sementeira.exception.RegraNegocioException;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -13,6 +14,11 @@ public class Estoque {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id")
+    @JsonIgnore
+    private Usuario dono;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "especie_id", nullable = false)
@@ -127,4 +133,7 @@ public class Estoque {
     public void setDataEntrada(LocalDateTime dataEntrada) {
         this.dataEntrada = dataEntrada;
     }
+
+    public Usuario getDono() { return dono; }
+    public void setDono(Usuario dono) { this.dono = dono; }
 }

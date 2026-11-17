@@ -44,7 +44,7 @@ async function concluir() {
   try {
     await vendasApi.registrar(venda)
     Object.assign(venda, vendaVazia())
-    mostrarToast('💰 Venda registrada com sucesso!', 'destaque')
+    mostrarToast('Venda registrada com sucesso!', 'destaque')
     await carregar()
   } catch (e) {
     mostrarToast(mensagemDeErro(e), 'erro')
@@ -71,7 +71,6 @@ async function confirmarCancelamento() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">💰</div>
           Formalização de Saída Comercial
         </div>
       </div>
@@ -106,10 +105,10 @@ async function confirmarCancelamento() {
             </div>
           </div>
           <div v-if="saldoInsuficiente" class="aviso-inline">
-            ⚠️ Saldo indisponível para esta operação (disponível: {{ numero(loteSelecionado.saldo) }} {{ loteSelecionado.unidade }})
+            Saldo indisponível para esta operação (disponível: {{ numero(loteSelecionado.saldo) }} {{ loteSelecionado.unidade }})
           </div>
           <div class="form-footer">
-            <button type="submit" class="btn btn-accent btn-full" :disabled="salvando || saldoInsuficiente">🛒 Concluir Transação</button>
+            <button type="submit" class="btn btn-accent btn-full" :disabled="salvando || saldoInsuficiente">Concluir Transação</button>
           </div>
         </form>
       </div>
@@ -118,7 +117,6 @@ async function confirmarCancelamento() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">📜</div>
           Histórico de Transações
         </div>
       </div>

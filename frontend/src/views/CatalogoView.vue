@@ -45,10 +45,10 @@ async function salvar() {
     const { id, ...dados } = form
     if (editando.value) {
       await especiesApi.atualizar(id, dados)
-      mostrarToast('✅ Espécie atualizada!')
+      mostrarToast('Espécie atualizada!')
     } else {
       await especiesApi.cadastrar(dados)
-      mostrarToast('✅ Espécie adicionada ao Catálogo!')
+      mostrarToast('Espécie adicionada ao Catálogo!')
     }
     limpar()
     await carregar()
@@ -78,7 +78,6 @@ async function confirmarInativacao() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">📋</div>
           Diretório de Variedades
         </div>
         <span style="font-size:11px;color:var(--text-3)">
@@ -121,7 +120,6 @@ async function confirmarInativacao() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">
-          <div class="card-title-icon">{{ editando ? '✏️' : '➕' }}</div>
           {{ editando ? 'Editar Espécie' : 'Nova Espécie' }}
         </div>
       </div>
@@ -154,11 +152,11 @@ async function confirmarInativacao() {
               <input id="cat-valor" v-model.number="form.valorMercado" type="number" min="0" step="0.01" class="ui-input" placeholder="Ex: 150">
             </div>
           </div>
-          <div v-if="erroForm" class="aviso-inline">⚠️ {{ erroForm }}</div>
+          <div v-if="erroForm" class="aviso-inline">{{ erroForm }}</div>
           <div class="form-footer">
             <button v-if="editando" type="button" class="btn btn-ghost" @click="limpar">Cancelar</button>
             <button type="submit" class="btn btn-primary" :class="{ 'btn-full': !editando }" :disabled="salvando">
-              💾 {{ editando ? 'Salvar Alterações' : 'Guardar Espécie' }}
+              {{ editando ? 'Salvar Alterações' : 'Guardar Espécie' }}
             </button>
           </div>
         </form>
