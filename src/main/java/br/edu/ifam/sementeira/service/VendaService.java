@@ -1,5 +1,6 @@
 package br.edu.ifam.sementeira.service;
 
+import br.edu.ifam.sementeira.dto.PedidoDTO;
 import br.edu.ifam.sementeira.dto.VendaDTO;
 import br.edu.ifam.sementeira.exception.RegraNegocioException;
 import br.edu.ifam.sementeira.model.Estoque;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -42,14 +44,12 @@ public class VendaService {
         if (dto.quantidade() == null || dto.quantidade().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RegraNegocioException("Informe a quantidade (maior que zero)");
         }
-        if (dto.valorTotal() == null || dto.valorTotal().compareTo(BigDecimal.ZERO) < 0) {
-            throw new RegraNegocioException("Informe o valor total da venda");
-        }
+        validarValor(dto.valorTotal());
         if (dto.comprador() == null || dto.comprador().isBlank()) {
             throw new RegraNegocioException("Informe o comprador");
         }
 
-        Estoque lote = estoqueService.buscar(dto.estoqueId());
+        Estoque lote = estoqueService.travar(dto.estoqueId());
         lote.decrementarSaldo(dto.quantidade());
         estoqueRepository.save(lote);
 
@@ -62,16 +62,62 @@ public class VendaService {
     }
 
     @Transactional
-    public Venda cancelar(Long id) {
-        Venda venda = vendaRepository.findByIdAndEstoqueDonoId(id, usuarioAtual.id())
-                .orElseThrow(() -> RegraNegocioException.naoEncontrado("Venda"));
-        if ("Cancelado".equals(venda.getStatus())) {
-            throw new RegraNegocioException("Esta venda já foi cancelada");
+    public Venda aprovar(Long id, PedidoDTO.Aprovacao dto) {
+        Venda venda = buscarPendente(id);
+        if (dto != null && dto.valorTotal() != null) {
+            validarValor(dto.valorTotal());
+            venda.setValorTotal(dto.valorTotal());
         }
-        Estoque lote = venda.getEstoque();
+        Estoque lote = estoqueService.travar(venda.getEstoque().getId());
+        lote.confirmarReserva(venda.getQuantidade());
+        estoqueRepository.save(lote);
+        venda.setStatus(Venda.CONCLUIDO);
+        venda.setDataVenda(LocalDateTime.now());
+        return vendaRepository.save(venda);
+    }
+
+    @Transactional
+    public Venda recusar(Long id) {
+        Venda venda = buscarPendente(id);
+        Estoque lote = estoqueService.travar(venda.getEstoque().getId());
+        lote.liberarReserva(venda.getQuantidade());
+        estoqueRepository.save(lote);
+        venda.setStatus(Venda.RECUSADO);
+        return vendaRepository.save(venda);
+    }
+
+    @Transactional
+    public Venda cancelar(Long id) {
+        Venda venda = buscar(id);
+        if (Venda.PENDENTE.equals(venda.getStatus())) {
+            throw new RegraNegocioException("Pedidos pendentes devem ser aprovados ou recusados");
+        }
+        if (!Venda.CONCLUIDO.equals(venda.getStatus())) {
+            throw new RegraNegocioException("Esta venda já foi " + venda.getStatus().toLowerCase());
+        }
+        Estoque lote = estoqueService.travar(venda.getEstoque().getId());
         lote.incrementarSaldo(venda.getQuantidade());
         estoqueRepository.save(lote);
-        venda.setStatus("Cancelado");
+        venda.setStatus(Venda.CANCELADO);
         return vendaRepository.save(venda);
+    }
+
+    private Venda buscar(Long id) {
+        return vendaRepository.travar(id, usuarioAtual.id())
+                .orElseThrow(() -> RegraNegocioException.naoEncontrado("Venda"));
+    }
+
+    private Venda buscarPendente(Long id) {
+        Venda venda = buscar(id);
+        if (!Venda.PENDENTE.equals(venda.getStatus())) {
+            throw new RegraNegocioException("Este pedido não está mais pendente (situação: " + venda.getStatus() + ")");
+        }
+        return venda;
+    }
+
+    private static void validarValor(BigDecimal valor) {
+        if (valor == null || valor.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RegraNegocioException("Informe o valor total da venda");
+        }
     }
 }

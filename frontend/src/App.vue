@@ -7,6 +7,7 @@ import DashboardView from './views/DashboardView.vue'
 import CatalogoView from './views/CatalogoView.vue'
 import EstoqueView from './views/EstoqueView.vue'
 import VendasView from './views/VendasView.vue'
+import VitrineView from './views/VitrineView.vue'
 import { toasts } from './services/toast'
 import SyncChip from './components/SyncChip.vue'
 import ModalTrocarSenha from './components/ModalTrocarSenha.vue'
@@ -18,6 +19,10 @@ const abas = {
   estoque: { menu: 'Estoque de Recursos', title: 'Movimentação de Estoque', sub: 'Controle de insumos e inventário', componente: EstoqueView },
   vendas: { menu: 'Livro de Vendas', title: 'Livro de Vendas', sub: 'Registro e histórico de comercialização', componente: VendasView },
 }
+
+const lerVitrine = () => window.location.hash.match(/^#\/vitrine\/([A-Za-z0-9]{1,16})$/)?.[1] ?? null
+const codigoVitrine = ref(lerVitrine())
+window.addEventListener('hashchange', () => { codigoVitrine.value = lerVitrine() })
 
 const viewAtual = ref('dashboard')
 const abaAtual = computed(() => abas[viewAtual.value])
@@ -42,7 +47,8 @@ function sair() {
 </script>
 
 <template>
-  <LoginView v-if="!autenticado" />
+  <VitrineView v-if="codigoVitrine" :codigo="codigoVitrine" :key="codigoVitrine" />
+  <LoginView v-else-if="!autenticado" />
   <div v-else class="app">
     <aside class="sidebar">
       <div class="sidebar-top">

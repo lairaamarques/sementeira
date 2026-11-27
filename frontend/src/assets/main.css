@@ -588,3 +588,78 @@
  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
  .two-col { grid-template-columns: 1fr; }
  }
+
+.filtro-painel { flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.filtro-campo { display: flex; flex-direction: column; gap: 4px; }
+.filtro-campo .ui-input { width: 160px; }
+.filtro-atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.vitrine-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vitrine-link .ui-input { flex: 1; min-width: 220px; font-size: 12px; }
+.vitrine-link-rotulo { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.vitrine-ajuda { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.5; }
+
+.vitrine { min-height: 100vh; background: var(--bg); }
+.vitrine-topo {
+  display: flex; align-items: center; gap: 14px;
+  padding: 18px 32px; background: var(--forest-deepest); color: #fff;
+}
+.vitrine-topo h1 { font-size: 18px; font-weight: 700; }
+.vitrine-logo { width: 44px; height: 44px; object-fit: contain; }
+.vitrine-marca { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--forest-pale); }
+.vitrine-corpo { max-width: 1100px; margin: 0 auto; padding: 28px 32px; }
+.vitrine-lista, .vitrine-carrinho { list-style: none; margin: 0; padding: 0; }
+.vitrine-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 22px; border-top: 1px solid var(--border);
+}
+.vitrine-item:first-child { border-top: none; }
+.vitrine-item-info { min-width: 0; }
+.vitrine-item-acao { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.vitrine-item-acao .ui-input { width: 90px; }
+.vitrine-carrinho li {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.vitrine-total { display: flex; justify-content: space-between; padding-top: 12px; font-size: 14px; }
+.vitrine-confirmacao { max-width: 620px; margin: 0 auto; }
+.vitrine-confirmacao h2 { font-size: 18px; margin-bottom: 10px; }
+.vitrine-confirmacao p { font-size: 14px; color: var(--text-2); line-height: 1.6; margin-bottom: 8px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.modal-recibo { max-width: 720px; max-height: 92vh; overflow-y: auto; }
+.recibo { color: #111; font-size: 13px; }
+.recibo-topo {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 2px solid var(--forest-mid); padding-bottom: 12px; margin-bottom: 16px;
+}
+.recibo-titulo { font-size: 20px; font-weight: 700; color: var(--forest-dark); }
+.recibo-numero { font-size: 15px; font-weight: 700; }
+.recibo-sub { font-size: 11.5px; color: #555; }
+.recibo-rotulo { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #666; font-weight: 600; margin-right: 6px; }
+.recibo-partes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+.recibo-itens { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.recibo-itens th, .recibo-itens td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
+.recibo-itens th { font-size: 10.5px; text-transform: uppercase; color: #666; }
+.recibo-total { display: flex; justify-content: flex-end; gap: 16px; font-size: 15px; margin-bottom: 16px; }
+.recibo-detalhes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 40px; }
+.recibo-assinaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.recibo-assinaturas div { border-top: 1px solid #333; padding-top: 6px; text-align: center; font-size: 11.5px; color: #444; }
+
+@media (max-width: 640px) {
+  .vitrine-topo, .vitrine-corpo { padding-left: 16px; padding-right: 16px; }
+  .vitrine-item { flex-direction: column; align-items: stretch; }
+  .recibo-partes, .recibo-detalhes { grid-template-columns: 1fr; }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .recibo, .recibo * { visibility: visible; }
+  .recibo { position: absolute; left: 0; top: 0; width: 100%; }
+  .modal-fundo { background: none; }
+  .modal-recibo { box-shadow: none; max-height: none; overflow: visible; }
+}

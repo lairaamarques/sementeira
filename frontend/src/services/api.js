@@ -56,6 +56,16 @@ export const vendasApi = {
   listar: () => api.get('/vendas').then(r => r.data),
   registrar: (dados) => api.post('/vendas', dados).then(r => r.data),
   cancelar: (id) => api.patch(`/vendas/${id}/cancelar`).then(r => r.data),
+  aprovar: (id, valorTotal) => api.patch(`/vendas/${id}/aprovar`, { valorTotal }).then(r => r.data),
+  recusar: (id) => api.patch(`/vendas/${id}/recusar`).then(r => r.data),
+  linkVitrine: () => api.get('/vendas/vitrine').then(r => r.data),
+}
+
+const publica = axios.create({ baseURL: api.defaults.baseURL })
+
+export const vitrineApi = {
+  ver: (codigo) => publica.get(`/vitrine/${encodeURIComponent(codigo)}`).then(r => r.data),
+  pedir: (codigo, pedido) => publica.post(`/vitrine/${encodeURIComponent(codigo)}/pedidos`, pedido).then(r => r.data),
 }
 
 export const matrizesApi = {
@@ -67,5 +77,7 @@ export const syncApi = {
 }
 
 export const indicadoresApi = {
-  buscar: (especieId) => api.get('/indicadores', { params: { especieId: especieId || undefined } }).then(r => r.data),
+  buscar: (especieId, inicio, fim) => api.get('/indicadores', {
+    params: { especieId: especieId || undefined, inicio: inicio || undefined, fim: fim || undefined },
+  }).then(r => r.data),
 }

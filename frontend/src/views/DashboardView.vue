@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { Bar } from 'vue-chartjs'
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js'
 import { indicadoresApi, especiesApi, mensagemDeErro } from '@/services/api'
-import { numero, moeda, moedaCompacta } from '@/utils/formato'
+import { numero, moeda, moedaCompacta, data, dataIso } from '@/utils/formato'
 import { sessao } from '@/services/sessao'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip)
@@ -11,6 +11,28 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip)
 const indicadores = ref(null)
 const especies = ref([])
 const especieFiltro = ref('')
+
+const PERIODOS = {
+  mes: { rotulo: 'Este mês', calcular: (h) => [new Date(h.getFullYear(), h.getMonth(), 1), h] },
+  trinta: { rotulo: 'Últimos 30 dias', calcular: (h) => [new Date(h.getFullYear(), h.getMonth(), h.getDate() - 29), h] },
+  ano: { rotulo: 'Este ano', calcular: (h) => [new Date(h.getFullYear(), 0, 1), h] },
+}
+const periodoAtivo = ref('mes')
+const [inicioPadrao, fimPadrao] = PERIODOS.mes.calcular(new Date())
+const inicio = ref(dataIso(inicioPadrao))
+const fim = ref(dataIso(fimPadrao))
+const periodoInvalido = computed(() => inicio.value && fim.value && inicio.value > fim.value)
+
+function escolherPeriodo(id) {
+  const [de, ate] = PERIODOS[id].calcular(new Date())
+  inicio.value = dataIso(de)
+  fim.value = dataIso(ate)
+  periodoAtivo.value = id
+}
+
+function periodoManual() {
+  periodoAtivo.value = ''
+}
 const carregando = ref(true)
 const erro = ref('')
 
@@ -21,7 +43,7 @@ async function carregar() {
   carregando.value = true
   erro.value = ''
   try {
-    indicadores.value = await indicadoresApi.buscar(especieFiltro.value)
+    indicadores.value = await indicadoresApi.buscar(especieFiltro.value, inicio.value, fim.value)
   } catch (e) {
     erro.value = mensagemDeErro(e)
   } finally {
@@ -33,7 +55,9 @@ onMounted(async () => {
   especiesApi.listar().then(l => (especies.value = l)).catch(() => {})
   await carregar()
 })
-watch(especieFiltro, carregar)
+watch([especieFiltro, inicio, fim], () => {
+  if (!periodoInvalido.value) carregar()
+})
 
 const contaEcoSemente = computed(() => !!sessao.dados?.usuario?.contaEcoSemente)
 
@@ -52,6 +76,34 @@ const dadosGrafico = computed(() => {
   }
 })
 
+const semVendasNoPeriodo = computed(() => indicadores.value && indicadores.value.vendasPeriodo === 0)
+
+const dadosFaturamento = computed(() => {
+  const pontos = indicadores.value?.faturamentoNoPeriodo ?? []
+  return {
+    labels: pontos.map(p => p.rotulo),
+    datasets: [{
+      data: pontos.map(p => Number(p.valor)),
+      backgroundColor: '#e07b3a',
+      borderRadius: 4,
+      maxBarThickness: 40,
+    }],
+  }
+})
+
+const opcoesFaturamento = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { callbacks: { label: (c) => ` ${moeda(c.raw)}` } },
+  },
+  scales: {
+    x: { grid: { display: false }, ticks: { color: '#7a9b8a', font: { family: 'Sora', size: 10 }, maxRotation: 0, autoSkip: true } },
+    y: { beginAtZero: true, grid: { color: '#eef2f0' }, ticks: { color: '#9ab8a8', font: { family: 'JetBrains Mono', size: 10 }, callback: (v) => moedaCompacta(v) } },
+  },
+}
+
 const opcoesGrafico = {
   responsive: true,
   maintainAspectRatio: false,
@@ -68,13 +120,28 @@ const opcoesGrafico = {
 
 <template>
   <div>
-    <div class="filtro">
-      <label for="filtro-especie">Filtrar por espécie</label>
-      <select id="filtro-especie" v-model="especieFiltro" class="ui-select">
-        <option value="">Todas as espécies</option>
-        <option v-for="e in especies" :key="e.id" :value="e.id">{{ e.nomePopular }}</option>
-      </select>
+    <div class="filtro filtro-painel">
+      <div class="filtro-campo">
+        <label for="filtro-especie">Espécie</label>
+        <select id="filtro-especie" v-model="especieFiltro" class="ui-select">
+          <option value="">Todas as espécies</option>
+          <option v-for="e in especies" :key="e.id" :value="e.id">{{ e.nomePopular }}</option>
+        </select>
+      </div>
+      <div class="filtro-campo">
+        <label for="filtro-inicio">De</label>
+        <input id="filtro-inicio" v-model="inicio" type="date" class="ui-input" :max="fim" required @input="periodoManual">
+      </div>
+      <div class="filtro-campo">
+        <label for="filtro-fim">Até</label>
+        <input id="filtro-fim" v-model="fim" type="date" class="ui-input" :min="inicio" required @input="periodoManual">
+      </div>
+      <div class="filtro-atalhos" role="group" aria-label="Períodos rápidos">
+        <button v-for="(p, id) in PERIODOS" :key="id" type="button" class="btn btn-sm"
+                :class="periodoAtivo === id ? 'btn-primary' : 'btn-ghost'" @click="escolherPeriodo(id)">{{ p.rotulo }}</button>
+      </div>
     </div>
+    <div v-if="periodoInvalido" class="aviso-inline">A data inicial deve ser anterior ou igual à data final.</div>
 
     <div v-if="erro" class="aviso-inline">{{ erro }}</div>
     <div v-else-if="carregando && !indicadores" class="carregando">Carregando indicadores…</div>
@@ -100,7 +167,7 @@ const opcoesGrafico = {
           <div class="kpi-value mono" style="color:var(--earth-mid)">{{ moedaCompacta(indicadores.faturamentoEstimado) }}</div>
           <div class="kpi-label">Faturamento Estimado</div>
           <div class="kpi-desc">
-            Inventário × valor de mercado · vendido no mês: {{ moeda(indicadores.faturamentoMes) }}
+            Inventário × valor de mercado
           </div>
         </div>
       </div>
@@ -144,16 +211,39 @@ const opcoesGrafico = {
         </div>
       </div>
 
-      <div class="kpi-grid" style="grid-template-columns: repeat(2, 1fr);">
+      <div class="card full-col">
+        <div class="card-header">
+          <div class="card-title">
+            Faturamento no Período
+          </div>
+          <span style="font-size:11px;color:var(--text-3);">{{ data(indicadores.periodoInicio + 'T12:00') }} a {{ data(indicadores.periodoFim + 'T12:00') }}</span>
+        </div>
+        <div v-if="semVendasNoPeriodo" class="vazio">
+          Nenhuma venda concluída neste período{{ especieFiltro ? ' para esta espécie' : '' }}.<br>
+          Escolha outro período ou sincronize com o aplicativo de campo para trazer novos registros.
+        </div>
+        <div v-else class="chart-wrap">
+          <div class="chart-box">
+            <Bar :data="dadosFaturamento" :options="opcoesFaturamento" />
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
         <div class="kpi-card accent-card">
-          <div class="kpi-value mono" style="color:var(--earth-mid)">{{ moeda(indicadores.faturamentoRealizado) }}</div>
-          <div class="kpi-label">Faturamento Realizado</div>
-          <div class="kpi-desc">Total de vendas concluídas no Livro de Vendas</div>
+          <div class="kpi-value mono" style="color:var(--earth-mid)">{{ moeda(indicadores.faturamentoPeriodo) }}</div>
+          <div class="kpi-label">Faturamento no Período</div>
+          <div class="kpi-desc">Vendas concluídas entre as datas escolhidas</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-value mono">{{ numero(indicadores.vendasMes) }}</div>
-          <div class="kpi-label">Vendas no Mês</div>
-          <div class="kpi-desc">Transações concluídas no mês atual</div>
+          <div class="kpi-value mono">{{ numero(indicadores.vendasPeriodo) }}</div>
+          <div class="kpi-label">Vendas no Período</div>
+          <div class="kpi-desc">Total geral já faturado: {{ moeda(indicadores.faturamentoRealizado) }}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value mono">{{ numero(indicadores.pedidosPendentes) }}</div>
+          <div class="kpi-label">Pedidos Online Pendentes</div>
+          <div class="kpi-desc">Aguardando aprovação no Livro de Vendas</div>
         </div>
       </div>
     </template>

@@ -68,6 +68,10 @@ public class EstoqueService {
         return estoqueRepository.findByIdAndDonoId(id, usuarioAtual.id()).orElseThrow(() -> RegraNegocioException.naoEncontrado("Lote de estoque"));
     }
 
+    public Estoque travar(Long id) {
+        return estoqueRepository.travar(id, usuarioAtual.id()).orElseThrow(() -> RegraNegocioException.naoEncontrado("Lote de estoque"));
+    }
+
     @Transactional
     public Estoque lancarEntrada(EntradaEstoqueDTO dto) {
         if (dto.quantidade() == null || dto.quantidade().compareTo(BigDecimal.ZERO) <= 0) {
@@ -136,7 +140,7 @@ public class EstoqueService {
         if (dto.quantidade() == null || dto.quantidade().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RegraNegocioException("Informe a quantidade (maior que zero)");
         }
-        Estoque lote = buscar(estoqueId);
+        Estoque lote = travar(estoqueId);
         lote.decrementarSaldo(dto.quantidade());
         estoqueRepository.save(lote);
 

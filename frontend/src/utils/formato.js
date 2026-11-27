@@ -16,5 +16,15 @@ export const data = (iso) => (iso ? dataFmt.format(new Date(iso)) : '—')
 
 export const nomeProduto = (especie) => `${especie.tipoRecurso} de ${especie.nomePopular}`
 
+export const disponivel = (lote) => Number(lote.disponivel ?? lote.saldo)
+
 export const rotuloLote = (lote) =>
-  `${nomeProduto(lote.especie)} · ${lote.familiaProdutora.nome} (${numero(lote.saldo)} ${lote.unidade})`
+  `${nomeProduto(lote.especie)} · ${lote.familiaProdutora.nome} (${numero(disponivel(lote))} ${lote.unidade})`
+
+const dataHoraFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+export const dataHora = (iso) => (iso ? dataHoraFmt.format(new Date(iso)) : '—')
+
+export function dataIso(d) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}

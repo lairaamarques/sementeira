@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { especiesApi, estoqueApi, matrizesApi, mensagemDeErro } from '@/services/api'
 import { mostrarToast } from '@/services/toast'
-import { numero, data, nomeProduto, rotuloLote } from '@/utils/formato'
+import { numero, data, nomeProduto, rotuloLote, disponivel } from '@/utils/formato'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
 
 const especies = ref([])
@@ -40,10 +40,10 @@ const salvandoSaida = ref(false)
 
 const confirmacao = ref(null)
 
-const lotesComSaldo = computed(() => lotes.value.filter(l => Number(l.saldo) > 0))
+const lotesComSaldo = computed(() => lotes.value.filter(l => disponivel(l) > 0))
 const loteSaida = computed(() => lotes.value.find(l => l.id === saida.estoqueId))
 const saidaExcedeSaldo = computed(() =>
-  loteSaida.value && saida.quantidade > 0 && saida.quantidade > Number(loteSaida.value.saldo))
+  loteSaida.value && saida.quantidade > 0 && saida.quantidade > disponivel(loteSaida.value))
 
 async function carregar() {
   try {
@@ -230,6 +230,7 @@ async function executarConfirmacao() {
               <td class="mono">
                 {{ numero(l.saldo) }} {{ l.unidade }}
                 <div class="sub">de {{ numero(l.quantidadeInicial) }} lançadas</div>
+                <div v-if="Number(l.reservado) > 0" class="sub">{{ numero(l.reservado) }} reservadas em pedidos</div>
               </td>
               <td>{{ l.familiaProdutora.nome }}</td>
               <td class="mono">{{ data(l.dataEntrada) }}</td>

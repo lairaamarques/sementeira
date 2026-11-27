@@ -3,6 +3,8 @@ package br.edu.ifam.sementeira.service;
 import br.edu.ifam.sementeira.dto.IndicadoresDTO;
 import br.edu.ifam.sementeira.dto.IndicadoresDTO.Alerta;
 import br.edu.ifam.sementeira.dto.IndicadoresDTO.EstoqueEspecie;
+import br.edu.ifam.sementeira.dto.IndicadoresDTO.PontoFaturamento;
+import br.edu.ifam.sementeira.exception.RegraNegocioException;
 import br.edu.ifam.sementeira.model.Estoque;
 import br.edu.ifam.sementeira.model.Venda;
 import br.edu.ifam.sementeira.repository.EspecieRepository;
@@ -14,7 +16,10 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -55,13 +60,28 @@ public class IndicadoresService {
                 .orElse(0L);
     }
 
-    public IndicadoresDTO calcular(Long especieId) {
+    public IndicadoresDTO calcular(Long especieId, LocalDate inicio, LocalDate fim) {
+        LocalDate hoje = LocalDate.now();
+        if (inicio == null && fim == null) {
+            inicio = hoje.withDayOfMonth(1);
+            fim = hoje;
+        } else if (inicio == null) {
+            inicio = fim.withDayOfMonth(1);
+        } else if (fim == null) {
+            fim = hoje.isBefore(inicio) ? inicio : hoje;
+        }
+        if (inicio.isAfter(fim)) {
+            throw new RegraNegocioException("A data inicial deve ser anterior ou igual à data final");
+        }
+        if (ChronoUnit.DAYS.between(inicio, fim) > 3660) {
+            throw new RegraNegocioException("Escolha um período de até 10 anos");
+        }
         Long donoId = usuarioAtual.id();
         List<Estoque> lotes = estoqueRepository.findByDonoIdOrderByDataEntradaDesc(donoId).stream()
                 .filter(l -> especieId == null || l.getEspecie().getId().equals(especieId))
                 .toList();
         List<Venda> vendas = vendaRepository.findByEstoqueDonoIdOrderByDataVendaDesc(donoId).stream()
-                .filter(v -> "Concluído".equals(v.getStatus()))
+                .filter(v -> Venda.CONCLUIDO.equals(v.getStatus()))
                 .filter(v -> especieId == null || v.getEstoque().getEspecie().getId().equals(especieId))
                 .toList();
 
@@ -77,13 +97,15 @@ public class IndicadoresService {
                 .map(Venda::getValorTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        YearMonth mesAtual = YearMonth.now();
-        List<Venda> vendasDoMes = vendas.stream()
-                .filter(v -> YearMonth.from(v.getDataVenda()).equals(mesAtual))
+        LocalDate de = inicio;
+        LocalDate ate = fim;
+        List<Venda> vendasDoPeriodo = vendas.stream()
+                .filter(v -> !v.getDataVenda().toLocalDate().isBefore(de) && !v.getDataVenda().toLocalDate().isAfter(ate))
                 .toList();
-        BigDecimal faturamentoMes = vendasDoMes.stream()
+        BigDecimal faturamentoPeriodo = vendasDoPeriodo.stream()
                 .map(Venda::getValorTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long pendentes = vendaRepository.countByEstoqueDonoIdAndStatus(donoId, Venda.PENDENTE);
 
         return new IndicadoresDTO(
                 contarMatrizes(donoId, especieId),
@@ -91,11 +113,36 @@ public class IndicadoresService {
                 mudas,
                 faturamentoEstimado,
                 faturamentoRealizado,
-                faturamentoMes,
-                vendasDoMes.size(),
+                inicio,
+                fim,
+                faturamentoPeriodo,
+                vendasDoPeriodo.size(),
+                pendentes,
+                serie(vendasDoPeriodo, inicio, fim),
                 estoquePorEspecie(lotes),
-                alertas(lotes, vendas)
+                alertas(lotes, vendas, pendentes)
         );
+    }
+
+    private static List<PontoFaturamento> serie(List<Venda> vendas, LocalDate inicio, LocalDate fim) {
+        boolean porDia = ChronoUnit.DAYS.between(inicio, fim) <= 62;
+        DateTimeFormatter rotuloDia = DateTimeFormatter.ofPattern("dd/MM");
+        DateTimeFormatter rotuloMes = DateTimeFormatter.ofPattern("MMM/yy", new Locale("pt", "BR"));
+        Map<String, BigDecimal> pontos = new LinkedHashMap<>();
+        if (porDia) {
+            for (LocalDate d = inicio; !d.isAfter(fim); d = d.plusDays(1)) {
+                pontos.put(d.format(rotuloDia), BigDecimal.ZERO);
+            }
+        } else {
+            for (YearMonth m = YearMonth.from(inicio); !m.isAfter(YearMonth.from(fim)); m = m.plusMonths(1)) {
+                pontos.put(m.format(rotuloMes), BigDecimal.ZERO);
+            }
+        }
+        for (Venda v : vendas) {
+            String chave = porDia ? v.getDataVenda().format(rotuloDia) : YearMonth.from(v.getDataVenda()).format(rotuloMes);
+            pontos.merge(chave, v.getValorTotal(), BigDecimal::add);
+        }
+        return pontos.entrySet().stream().map(e -> new PontoFaturamento(e.getKey(), e.getValue())).toList();
     }
 
     private static BigDecimal somaSaldo(List<Estoque> lotes, String unidade) {
@@ -119,8 +166,12 @@ public class IndicadoresService {
                 .toList();
     }
 
-    private static List<Alerta> alertas(List<Estoque> lotes, List<Venda> vendas) {
+    private static List<Alerta> alertas(List<Estoque> lotes, List<Venda> vendas, long pendentes) {
         List<Alerta> alertas = new ArrayList<>();
+        if (pendentes > 0) {
+            alertas.add(new Alerta("warn", pendentes == 1 ? "1 pedido online aguardando" : pendentes + " pedidos online aguardando",
+                    "Aprove ou recuse no Livro de Vendas. Os lotes ficam reservados até lá."));
+        }
 
         LocalDateTime trintaDias = LocalDateTime.now().minusDays(30);
         vendas.stream()

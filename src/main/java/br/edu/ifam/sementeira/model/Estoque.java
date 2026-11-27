@@ -3,6 +3,7 @@ package br.edu.ifam.sementeira.model;
 import br.edu.ifam.sementeira.exception.RegraNegocioException;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,18 +42,26 @@ public class Estoque {
     @Column(nullable = false)
     private BigDecimal saldo;
 
+    @Column(nullable = false, columnDefinition = "numeric(38,2) default 0")
+    private BigDecimal reservado = BigDecimal.ZERO;
+
     @Column(nullable = false)
     private String status = "Disponível";
 
     @Column(nullable = false)
     private LocalDateTime dataEntrada = LocalDateTime.now();
 
+    public BigDecimal getDisponivel() {
+        return saldo.subtract(getReservado());
+    }
+
     public boolean possuiSaldo(BigDecimal quantidade) {
-        return saldo.compareTo(quantidade) >= 0;
+        return getDisponivel().compareTo(quantidade) >= 0;
     }
 
     public void incrementarSaldo(BigDecimal quantidade) {
         this.saldo = this.saldo.add(quantidade);
+        atualizarStatus();
     }
 
     public void decrementarSaldo(BigDecimal quantidade) {
@@ -60,6 +69,32 @@ public class Estoque {
             throw new RegraNegocioException("Saldo indisponível para esta operação");
         }
         this.saldo = this.saldo.subtract(quantidade);
+        atualizarStatus();
+    }
+
+    public void reservar(BigDecimal quantidade) {
+        if (!possuiSaldo(quantidade)) {
+            throw new RegraNegocioException(HttpStatus.CONFLICT, "Quantidade indisponível para "
+                    + especie.getNomePopular() + ": restam " + getDisponivel().stripTrailingZeros().toPlainString()
+                    + " " + unidade.toLowerCase());
+        }
+        this.reservado = getReservado().add(quantidade);
+        atualizarStatus();
+    }
+
+    public void liberarReserva(BigDecimal quantidade) {
+        this.reservado = getReservado().subtract(quantidade).max(BigDecimal.ZERO);
+        atualizarStatus();
+    }
+
+    public void confirmarReserva(BigDecimal quantidade) {
+        liberarReserva(quantidade);
+        decrementarSaldo(quantidade);
+    }
+
+    private void atualizarStatus() {
+        boolean tudoReservado = getReservado().signum() > 0 && getDisponivel().signum() <= 0;
+        this.status = tudoReservado ? "Reservado" : "Disponível";
     }
 
     public Long getId() {
@@ -133,6 +168,9 @@ public class Estoque {
     public void setDataEntrada(LocalDateTime dataEntrada) {
         this.dataEntrada = dataEntrada;
     }
+
+    public BigDecimal getReservado() { return reservado == null ? BigDecimal.ZERO : reservado; }
+    public void setReservado(BigDecimal reservado) { this.reservado = reservado; }
 
     public Usuario getDono() { return dono; }
     public void setDono(Usuario dono) { this.dono = dono; }

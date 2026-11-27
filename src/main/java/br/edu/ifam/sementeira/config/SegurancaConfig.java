@@ -17,6 +17,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -49,10 +51,12 @@ public class SegurancaConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/cadastro").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/cadastro", "/api/vitrine/*/pedidos").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/vitrine/*").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
+                        .bearerTokenResolver(ignorarTokenNaVitrine())
                         .jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(naoAutenticado)
                         .accessDeniedHandler(semPermissao))
@@ -62,6 +66,11 @@ public class SegurancaConfig {
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable());
         return http.build();
+    }
+
+    private static BearerTokenResolver ignorarTokenNaVitrine() {
+        DefaultBearerTokenResolver padrao = new DefaultBearerTokenResolver();
+        return req -> req.getRequestURI().startsWith("/api/vitrine/") ? null : padrao.resolve(req);
     }
 
     @Bean
