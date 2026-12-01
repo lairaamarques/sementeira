@@ -8,7 +8,7 @@ dados de campo** do TCC.
 - só as **matrizes** (tabela `semente` do app, junto com o nome científico) são enviadas;
 - só no sentido **app → web**;
 - **fotos ficam para depois**, porque o `caminho_imagem` do app é um endereço local do celular e não serve no servidor;
-- **exclusões** feitas no app ainda **não** são enviadas.
+- **exclusões** feitas no app são enviadas desde 01/12/2026 (veja a nota abaixo).
 
 > **Situação em 30/11/2026:** a seção 3 já foi implementada no app. Os arquivos principais são:
 > - `repository/BDEcoSemente.java` (versão 9, que migra sem apagar dados);
@@ -22,6 +22,8 @@ dados de campo** do TCC.
 > - A coluna `conta_email` impede que matrizes de uma conta sejam enviadas por outra conta no mesmo aparelho.
 > - O login vale offline. A sessão fica em `EncryptedSharedPreferences`, e um 401 do servidor só pede "Entrar novamente", sem apagar dados locais.
 > - A sincronização roda ao abrir o app, ao salvar uma matriz (se houver internet) e pelo botão "Sincronizar agora" em Minha conta.
+> - Exclusões já são sincronizadas: o app guarda o `uuid` da matriz excluída na tabela `semente_excluida` e o envia no campo `excluidas` da requisição. O servidor apaga a matriz da conta, desvincula os lotes que a tinham como origem e devolve os `uuid` confirmados em `exclusoesConfirmadas`.
+> - Cada árvore só pode ser cadastrada uma vez. O app e o servidor recusam outra matriz a menos de 10 metros com o mesmo nome popular ou o mesmo nome científico. No app, as coordenadas são obrigatórias.
 
 ---
 

@@ -8,6 +8,7 @@ import br.edu.ifam.sementeira.model.NomeCientifico;
 import br.edu.ifam.sementeira.model.Semente;
 import br.edu.ifam.sementeira.model.Sincronizacao;
 import br.edu.ifam.sementeira.model.Usuario;
+import br.edu.ifam.sementeira.repository.EstoqueRepository;
 import br.edu.ifam.sementeira.repository.NomeCientificoRepository;
 import br.edu.ifam.sementeira.repository.SementeRepository;
 import br.edu.ifam.sementeira.repository.SincronizacaoRepository;
@@ -28,25 +29,29 @@ public class SyncService {
     private final SincronizacaoRepository sincronizacaoRepository;
     private final UsuarioAtual usuarioAtual;
     private final CatalogoMatrizes catalogoMatrizes;
+    private final EstoqueRepository estoqueRepository;
 
     public SyncService(SementeRepository sementeRepository,
                        NomeCientificoRepository nomeCientificoRepository,
                        SincronizacaoRepository sincronizacaoRepository,
                        UsuarioAtual usuarioAtual,
-                       CatalogoMatrizes catalogoMatrizes) {
+                       CatalogoMatrizes catalogoMatrizes,
+                       EstoqueRepository estoqueRepository) {
         this.sementeRepository = sementeRepository;
         this.nomeCientificoRepository = nomeCientificoRepository;
         this.sincronizacaoRepository = sincronizacaoRepository;
         this.usuarioAtual = usuarioAtual;
         this.catalogoMatrizes = catalogoMatrizes;
+        this.estoqueRepository = estoqueRepository;
     }
 
     @Transactional
     public SyncDTO.Resposta receberMatrizes(SyncDTO.Requisicao req) {
         Usuario dono = usuarioAtual.exigirContaEcoSemente();
         List<Matriz> matrizes = req == null || req.matrizes() == null ? List.of() : req.matrizes();
-        if (matrizes.size() > MAX_POR_ENVIO) {
-            throw new RegraNegocioException("Envie no máximo " + MAX_POR_ENVIO + " matrizes por vez");
+        List<String> excluidas = req == null || req.excluidas() == null ? List.of() : req.excluidas();
+        if (matrizes.size() > MAX_POR_ENVIO || excluidas.size() > MAX_POR_ENVIO) {
+            throw new RegraNegocioException("Envie no máximo " + MAX_POR_ENVIO + " matrizes e " + MAX_POR_ENVIO + " exclusões por vez");
         }
 
         LocalDateTime agora = LocalDateTime.now();
@@ -100,6 +105,23 @@ public class SyncService {
             }
         }
 
+        List<String> exclusoesConfirmadas = new ArrayList<>();
+        int removidas = 0;
+        for (String uuid : excluidas) {
+            if (uuid == null || uuid.isBlank() || uuid.trim().length() > 36) {
+                continue;
+            }
+            Semente alvo = sementeRepository.findByUuid(uuid.trim()).orElse(null);
+            if (alvo != null && alvo.getDono() != null && alvo.getDono().getId().equals(dono.getId())) {
+                estoqueRepository.desvincularMatriz(alvo.getId());
+                sementeRepository.delete(alvo);
+                removidas++;
+            }
+            if (alvo == null || (alvo.getDono() != null && alvo.getDono().getId().equals(dono.getId()))) {
+                exclusoesConfirmadas.add(uuid);
+            }
+        }
+
         Sincronizacao log = new Sincronizacao();
         log.setDono(dono);
         log.setDispositivo(req == null ? null : req.dispositivo());
@@ -111,7 +133,7 @@ public class SyncService {
         log.setErros(erros);
         sincronizacaoRepository.save(log);
 
-        return new SyncDTO.Resposta(matrizes.size(), criadas, atualizadas, ignoradas, erros, agora, resultados);
+        return new SyncDTO.Resposta(matrizes.size(), criadas, atualizadas, ignoradas, erros, removidas, agora, resultados, exclusoesConfirmadas);
     }
 
     public SyncDTO.Status status() {
@@ -139,8 +161,11 @@ public class SyncService {
             return null;
         }
         String nome = MesmaArvore.normalizar(m.nome());
+        Long nomeCientificoId = m.nomeCientifico() == null || m.nomeCientifico().isBlank() ? null
+                : nomeCientificoRepository.findFirstByNomeIgnoreCase(m.nomeCientifico().trim()).map(NomeCientifico::getId).orElse(null);
         return sementeRepository.findByDonoIdAndLatitudeIsNotNullAndLongitudeIsNotNull(donoId).stream()
-                .filter(s -> nome.equals(MesmaArvore.normalizar(s.getNome())))
+                .filter(s -> nome.equals(MesmaArvore.normalizar(s.getNome()))
+                        || (nomeCientificoId != null && nomeCientificoId.equals(s.getNomeCientificoId())))
                 .filter(s -> MesmaArvore.distanciaEmMetros(m.latitude(), m.longitude(), s.getLatitude(), s.getLongitude()) <= MesmaArvore.RAIO_METROS)
                 .findFirst()
                 .orElse(null);

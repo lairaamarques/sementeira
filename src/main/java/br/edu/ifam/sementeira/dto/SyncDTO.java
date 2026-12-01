@@ -7,7 +7,7 @@ public final class SyncDTO {
 
     private SyncDTO() {}
 
-    public record Requisicao(String dispositivo, List<Matriz> matrizes) {}
+    public record Requisicao(String dispositivo, List<Matriz> matrizes, List<String> excluidas) {}
 
     public record Matriz(
             String uuid,
@@ -29,8 +29,10 @@ public final class SyncDTO {
             int atualizadas,
             int ignoradas,
             int erros,
+            int excluidas,
             LocalDateTime sincronizadoEm,
-            List<Resultado> resultados
+            List<Resultado> resultados,
+            List<String> exclusoesConfirmadas
     ) {}
 
     public record Resultado(String uuid, Long id, String situacao, String mensagem) {}

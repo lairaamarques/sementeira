@@ -17,10 +17,13 @@ public record IndicadoresDTO(
         long pedidosPendentes,
         List<PontoFaturamento> faturamentoNoPeriodo,
         List<EstoqueEspecie> estoquePorEspecie,
+        List<MatrizesEspecie> matrizesPorEspecie,
         List<Alerta> alertas
 ) {
 
     public record EstoqueEspecie(String especie, String tipoRecurso, String unidade, BigDecimal saldo) {}
+
+    public record MatrizesEspecie(String especie, long quantidade) {}
 
     public record PontoFaturamento(String rotulo, BigDecimal valor) {}
 

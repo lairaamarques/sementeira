@@ -78,6 +78,15 @@ public class CatalogoMatrizes {
         return sementeRepository.contarDaEspecie(donoId, nomeCientificoId, especie.getNomePopular().trim());
     }
 
+    public java.util.function.Predicate<Semente> filtroDaEspecie(Especie especie) {
+        String nomeCientifico = especie.getNomeCientifico();
+        Long nomeCientificoId = nomeCientifico == null || NOME_CIENTIFICO_PENDENTE.equalsIgnoreCase(nomeCientifico.trim()) ? null
+                : nomeCientificoRepository.findFirstByNomeIgnoreCase(nomeCientifico.trim()).map(NomeCientifico::getId).orElse(null);
+        String nomePopular = MesmaArvore.normalizar(especie.getNomePopular());
+        return s -> (nomeCientificoId != null && nomeCientificoId.equals(s.getNomeCientificoId()))
+                || nomePopular.equals(MesmaArvore.normalizar(s.getNome()));
+    }
+
     private String nomeCientificoDe(Semente matriz) {
         if (matriz.getNomeCientificoId() == null) {
             return null;

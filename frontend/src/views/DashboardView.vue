@@ -76,6 +76,34 @@ const dadosGrafico = computed(() => {
   }
 })
 
+const semMatrizes = computed(() => (indicadores.value?.matrizesPorEspecie ?? []).length === 0)
+
+const dadosMatrizes = computed(() => {
+  const itens = indicadores.value?.matrizesPorEspecie ?? []
+  return {
+    labels: itens.map(i => i.especie),
+    datasets: [{
+      data: itens.map(i => Number(i.quantidade)),
+      backgroundColor: '#2d5a40',
+      borderRadius: 6,
+      maxBarThickness: 56,
+    }],
+  }
+})
+
+const opcoesMatrizes = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { callbacks: { label: (c) => ` ${numero(c.raw)} ${c.raw === 1 ? 'matriz' : 'matrizes'}` } },
+  },
+  scales: {
+    x: { grid: { display: false }, ticks: { color: '#7a9b8a', font: { family: 'Sora', size: 11 } } },
+    y: { beginAtZero: true, grid: { color: '#eef2f0' }, ticks: { precision: 0, color: '#9ab8a8', font: { family: 'JetBrains Mono', size: 10 } } },
+  },
+}
+
 const semVendasNoPeriodo = computed(() => indicadores.value && indicadores.value.vendasPeriodo === 0)
 
 const dadosFaturamento = computed(() => {
@@ -207,6 +235,24 @@ const opcoesGrafico = {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="contaEcoSemente" class="card full-col">
+        <div class="card-header">
+          <div class="card-title">
+            Matrizes Mapeadas por Espécie
+          </div>
+          <span style="font-size:11px;color:var(--text-3);">Árvores sementeiras sincronizadas do app</span>
+        </div>
+        <div v-if="semMatrizes" class="vazio">
+          Nenhuma matriz sincronizada{{ especieFiltro ? ' para esta espécie' : '' }}.<br>
+          Cadastre matrizes no aplicativo EcoSemente e sincronize quando houver internet.
+        </div>
+        <div v-else class="chart-wrap">
+          <div class="chart-box">
+            <Bar :data="dadosMatrizes" :options="opcoesMatrizes" />
           </div>
         </div>
       </div>

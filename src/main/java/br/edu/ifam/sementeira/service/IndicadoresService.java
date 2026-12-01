@@ -122,6 +122,7 @@ public class IndicadoresService {
                 pendentes,
                 serie(vendasDoPeriodo, inicio, fim),
                 estoquePorEspecie(lotes),
+                matrizesPorEspecie(donoId, especieId),
                 alertas(lotes, vendas, pendentes)
         );
     }
@@ -145,6 +146,25 @@ public class IndicadoresService {
             pontos.merge(chave, v.getValorTotal(), BigDecimal::add);
         }
         return pontos.entrySet().stream().map(e -> new PontoFaturamento(e.getKey(), e.getValue())).toList();
+    }
+
+    private List<IndicadoresDTO.MatrizesEspecie> matrizesPorEspecie(Long donoId, Long especieId) {
+        java.util.function.Predicate<br.edu.ifam.sementeira.model.Semente> filtro = especieId == null ? s -> true
+                : especieRepository.findByIdAndDonoId(especieId, donoId).map(catalogoMatrizes::filtroDaEspecie).orElse(s -> false);
+        Map<String, Long> contagem = new LinkedHashMap<>();
+        Map<String, String> rotulos = new HashMap<>();
+        for (br.edu.ifam.sementeira.model.Semente s : sementeRepository.findByDonoIdOrderByNomeAsc(donoId)) {
+            if (s.getNome() == null || !filtro.test(s)) {
+                continue;
+            }
+            String chave = MesmaArvore.normalizar(s.getNome());
+            rotulos.putIfAbsent(chave, s.getNome().trim());
+            contagem.merge(chave, 1L, Long::sum);
+        }
+        return contagem.entrySet().stream()
+                .map(e -> new IndicadoresDTO.MatrizesEspecie(rotulos.get(e.getKey()), e.getValue()))
+                .sorted(Comparator.comparingLong(IndicadoresDTO.MatrizesEspecie::quantidade).reversed())
+                .toList();
     }
 
     private static BigDecimal somaSaldo(List<Estoque> lotes, String unidade) {
