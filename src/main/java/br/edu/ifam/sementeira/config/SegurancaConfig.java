@@ -56,7 +56,7 @@ public class SegurancaConfig {
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
-                        .bearerTokenResolver(ignorarTokenNaVitrine())
+                        .bearerTokenResolver(ignorarTokenEmRotasPublicas())
                         .jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(naoAutenticado)
                         .accessDeniedHandler(semPermissao))
@@ -68,9 +68,13 @@ public class SegurancaConfig {
         return http.build();
     }
 
-    private static BearerTokenResolver ignorarTokenNaVitrine() {
+    private static BearerTokenResolver ignorarTokenEmRotasPublicas() {
         DefaultBearerTokenResolver padrao = new DefaultBearerTokenResolver();
-        return req -> req.getRequestURI().startsWith("/api/vitrine/") ? null : padrao.resolve(req);
+        return req -> {
+            String uri = req.getRequestURI();
+            boolean publica = uri.startsWith("/api/vitrine/") || uri.equals("/api/auth/login") || uri.equals("/api/auth/cadastro");
+            return publica ? null : padrao.resolve(req);
+        };
     }
 
     @Bean

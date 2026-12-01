@@ -10,6 +10,19 @@ dados de campo** do TCC.
 - **fotos ficam para depois**, porque o `caminho_imagem` do app é um endereço local do celular e não serve no servidor;
 - **exclusões** feitas no app ainda **não** são enviadas.
 
+> **Situação em 30/11/2026:** a seção 3 já foi implementada no app. Os arquivos principais são:
+> - `repository/BDEcoSemente.java` (versão 9, que migra sem apagar dados);
+> - `repository/SementeDAO.java`;
+> - `sync/SincronizadorMatrizes.java`;
+> - `interfaces/SyncAPI.java`;
+> - `dto/SyncDTO.java`.
+>
+> Diferenças em relação ao texto abaixo:
+> - O app usa a coluna `sincronizado_em` no lugar de um indicador 0/1. A matriz fica pendente enquanto `sincronizado_em < atualizado_em`.
+> - A coluna `conta_email` impede que matrizes de uma conta sejam enviadas por outra conta no mesmo aparelho.
+> - O login vale offline. A sessão fica em `EncryptedSharedPreferences`, e um 401 do servidor só pede "Entrar novamente", sem apagar dados locais.
+> - A sincronização roda ao abrir o app, ao salvar uma matriz (se houver internet) e pelo botão "Sincronizar agora" em Minha conta.
+
 ---
 
 ## 1. Como funciona
