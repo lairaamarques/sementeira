@@ -19,6 +19,11 @@ public class SyncController {
         return service.receberMatrizes(requisicao);
     }
 
+    @GetMapping("/matrizes/uuids")
+    public java.util.List<String> uuidsNoServidor() {
+        return service.uuidsNoServidor();
+    }
+
     @GetMapping("/status")
     public SyncDTO.Status status() {
         return service.status();

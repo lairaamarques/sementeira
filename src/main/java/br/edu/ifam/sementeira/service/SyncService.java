@@ -136,6 +136,10 @@ public class SyncService {
         return new SyncDTO.Resposta(matrizes.size(), criadas, atualizadas, ignoradas, erros, removidas, agora, resultados, exclusoesConfirmadas);
     }
 
+    public List<String> uuidsNoServidor() {
+        return sementeRepository.uuidsDoDono(usuarioAtual.exigirContaEcoSemente().getId());
+    }
+
     public SyncDTO.Status status() {
         Usuario usuario = usuarioAtual.obter();
         var ultima = sincronizacaoRepository.findFirstByDonoIdOrderByDataHoraDesc(usuario.getId());

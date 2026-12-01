@@ -18,6 +18,9 @@ public interface SementeRepository extends JpaRepository<Semente, Long> {
 
     long countByDonoId(Long donoId);
 
+    @Query("select s.uuid from Semente s where s.dono.id = :donoId and s.uuid is not null")
+    List<String> uuidsDoDono(@Param("donoId") Long donoId);
+
     @Query("select count(s) from Semente s where s.dono.id = :donoId and (s.nomeCientificoId = :nomeCientificoId or lower(trim(s.nome)) = lower(:nome))")
     long contarDaEspecie(@Param("donoId") Long donoId, @Param("nomeCientificoId") Long nomeCientificoId, @Param("nome") String nome);
 
