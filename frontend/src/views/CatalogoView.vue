@@ -33,8 +33,11 @@ function limpar() {
   erroForm.value = ''
 }
 
+const pendente = (e) => (e.nomeCientifico ?? '').trim().toLowerCase() === 'a identificar'
+
 function editar(especie) {
-  Object.assign(form, especie)
+  const { id, nomePopular, nomeCientifico, tipoRecurso, tempoMaturacao, valorMercado } = especie
+  Object.assign(form, { id, nomePopular, nomeCientifico: pendente(especie) ? '' : nomeCientifico, tipoRecurso, tempoMaturacao, valorMercado })
   erroForm.value = ''
 }
 
@@ -95,16 +98,24 @@ async function confirmarInativacao() {
               <th>Recurso</th>
               <th>Maturação</th>
               <th>Valor Mercado</th>
+              <th>Matrizes</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="e in especies" :key="e.id">
-              <td><strong>{{ e.nomePopular }}</strong></td>
-              <td><em style="color:var(--text-2)">{{ e.nomeCientifico }}</em></td>
+              <td>
+                <strong>{{ e.nomePopular }}</strong>
+                <div v-if="e.origem === 'APP'" class="sub">Criada a partir do app EcoSemente</div>
+              </td>
+              <td>
+                <span v-if="pendente(e)" class="badge badge-warning" title="Edite a espécie para informar o nome científico">A identificar</span>
+                <em v-else style="color:var(--text-2)">{{ e.nomeCientifico }}</em>
+              </td>
               <td>{{ e.tipoRecurso }}</td>
               <td><span class="badge" :class="/cont/i.test(e.tempoMaturacao) ? 'badge-success' : 'badge-info'">{{ e.tempoMaturacao }}</span></td>
               <td class="mono">{{ e.valorMercado != null ? moeda(e.valorMercado) : '—' }}</td>
+              <td class="mono">{{ e.matrizes ?? 0 }}</td>
               <td>
                 <div class="acoes">
                   <button class="btn btn-ghost btn-sm" @click="editar(e)">Editar</button>

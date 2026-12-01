@@ -35,19 +35,22 @@ public class IndicadoresService {
     private final EspecieRepository especieRepository;
     private final NomeCientificoRepository nomeCientificoRepository;
     private final UsuarioAtual usuarioAtual;
+    private final CatalogoMatrizes catalogoMatrizes;
 
     public IndicadoresService(EstoqueRepository estoqueRepository,
                               VendaRepository vendaRepository,
                               SementeRepository sementeRepository,
                               EspecieRepository especieRepository,
                               NomeCientificoRepository nomeCientificoRepository,
-                              UsuarioAtual usuarioAtual) {
+                              UsuarioAtual usuarioAtual,
+                              CatalogoMatrizes catalogoMatrizes) {
         this.estoqueRepository = estoqueRepository;
         this.vendaRepository = vendaRepository;
         this.sementeRepository = sementeRepository;
         this.especieRepository = especieRepository;
         this.nomeCientificoRepository = nomeCientificoRepository;
         this.usuarioAtual = usuarioAtual;
+        this.catalogoMatrizes = catalogoMatrizes;
     }
 
     private long contarMatrizes(Long donoId, Long especieId) {
@@ -55,8 +58,7 @@ public class IndicadoresService {
             return sementeRepository.countByDonoId(donoId);
         }
         return especieRepository.findByIdAndDonoId(especieId, donoId)
-                .flatMap(e -> nomeCientificoRepository.findFirstByNomeIgnoreCase(e.getNomeCientifico()))
-                .map(nc -> sementeRepository.countByDonoIdAndNomeCientificoId(donoId, nc.getId()))
+                .map(e -> catalogoMatrizes.contarMatrizes(donoId, e))
                 .orElse(0L);
     }
 

@@ -34,6 +34,12 @@ public class Especie {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    @Column(length = 20)
+    private String origem;
+
+    @Transient
+    private long matrizes;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -54,6 +60,12 @@ public class Especie {
 
     public boolean isAtivo() { return ativo; }
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
+
+    public String getOrigem() { return origem; }
+    public void setOrigem(String origem) { this.origem = origem; }
+
+    public long getMatrizes() { return matrizes; }
+    public void setMatrizes(long matrizes) { this.matrizes = matrizes; }
 
     public Usuario getDono() { return dono; }
     public void setDono(Usuario dono) { this.dono = dono; }

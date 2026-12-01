@@ -27,15 +27,18 @@ public class SyncService {
     private final NomeCientificoRepository nomeCientificoRepository;
     private final SincronizacaoRepository sincronizacaoRepository;
     private final UsuarioAtual usuarioAtual;
+    private final CatalogoMatrizes catalogoMatrizes;
 
     public SyncService(SementeRepository sementeRepository,
                        NomeCientificoRepository nomeCientificoRepository,
                        SincronizacaoRepository sincronizacaoRepository,
-                       UsuarioAtual usuarioAtual) {
+                       UsuarioAtual usuarioAtual,
+                       CatalogoMatrizes catalogoMatrizes) {
         this.sementeRepository = sementeRepository;
         this.nomeCientificoRepository = nomeCientificoRepository;
         this.sincronizacaoRepository = sincronizacaoRepository;
         this.usuarioAtual = usuarioAtual;
+        this.catalogoMatrizes = catalogoMatrizes;
     }
 
     @Transactional
@@ -71,11 +74,22 @@ public class SyncService {
                 continue;
             }
 
+            if (existente == null) {
+                Semente igual = mesmaArvore(dono.getId(), m);
+                if (igual != null) {
+                    resultados.add(new Resultado(m.uuid(), igual.getId(), "ERRO",
+                            "Já existe a matriz \"" + igual.getNome() + "\" neste local (menos de 10 metros)"));
+                    erros++;
+                    continue;
+                }
+            }
+
             Semente s = existente != null ? existente : new Semente();
             copiar(m, s);
             s.setDono(dono);
             s.setSincronizadoEm(agora);
             s = sementeRepository.save(s);
+            catalogoMatrizes.garantirEspecie(dono, s);
 
             if (existente == null) {
                 resultados.add(new Resultado(m.uuid(), s.getId(), "CRIADA", null));
@@ -118,6 +132,18 @@ public class SyncService {
         if (m.latitude() != null && (m.latitude() < -90 || m.latitude() > 90)) return "latitude inválida";
         if (m.longitude() != null && (m.longitude() < -180 || m.longitude() > 180)) return "longitude inválida";
         return null;
+    }
+
+    private Semente mesmaArvore(Long donoId, Matriz m) {
+        if (m.latitude() == null || m.longitude() == null) {
+            return null;
+        }
+        String nome = MesmaArvore.normalizar(m.nome());
+        return sementeRepository.findByDonoIdAndLatitudeIsNotNullAndLongitudeIsNotNull(donoId).stream()
+                .filter(s -> nome.equals(MesmaArvore.normalizar(s.getNome())))
+                .filter(s -> MesmaArvore.distanciaEmMetros(m.latitude(), m.longitude(), s.getLatitude(), s.getLongitude()) <= MesmaArvore.RAIO_METROS)
+                .findFirst()
+                .orElse(null);
     }
 
     private static boolean versaoNaoEMaisNova(Matriz m, Semente existente) {

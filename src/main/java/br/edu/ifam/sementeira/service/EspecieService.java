@@ -15,14 +15,19 @@ public class EspecieService {
 
     private final EspecieRepository repository;
     private final UsuarioAtual usuarioAtual;
+    private final CatalogoMatrizes catalogoMatrizes;
 
-    public EspecieService(EspecieRepository repository, UsuarioAtual usuarioAtual) {
+    public EspecieService(EspecieRepository repository, UsuarioAtual usuarioAtual, CatalogoMatrizes catalogoMatrizes) {
         this.repository = repository;
         this.usuarioAtual = usuarioAtual;
+        this.catalogoMatrizes = catalogoMatrizes;
     }
 
     public List<Especie> listarAtivas() {
-        return repository.findByDonoIdAndAtivoTrueOrderByNomePopularAsc(usuarioAtual.id());
+        Long donoId = usuarioAtual.id();
+        List<Especie> especies = repository.findByDonoIdAndAtivoTrueOrderByNomePopularAsc(donoId);
+        especies.forEach(e -> e.setMatrizes(catalogoMatrizes.contarMatrizes(donoId, e)));
+        return especies;
     }
 
     public Especie buscar(Long id) {
